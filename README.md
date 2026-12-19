@@ -41,6 +41,51 @@ The training loader expects a UTF-8 CSV with columns `image_id`, `relative_path`
 
 Training can produce checkpoints, metrics and per-image predictions. The error-analysis utility can also produce contact sheets; treat all such outputs as private until independently cleared. For a paired analysis, point `scripts/analyze_rsg_hrgv_experiment.py` at a matching backbone run directory using `--training-root`, `--output-dir`, `--stage formal` and repeated `--config` choices. It expects matched run folders with metrics and predictions, and writes summary tables and resampling contrasts. These procedures are not a claim of independent experimental replication.
 
+## Which errors could a change of gate correct?
+
+Run the following from the repository root with CPython 3.10+ (standard library only).
+
+```text
+python cageo_review/gate_audit.py cageo_review/synthetic.csv
+python -m unittest discover -s cageo_review -v
+```
+
+The four invented rows give 1 correct decision, 1 impossible error and 2
+recoverable errors. At most 3 roles and 3 binary memberships can be correct.
+The second row can change its role without changing membership. The last
+row has an interior winner different from both endpoint winners.
+
+Supply one CSV schema per call and one row per image and seed. Use role codes
+`T, Ti, G, Met` (also the tie priority); only T enters the shortlist.
+`true` is the recorded role and `pred` the final role after verification.
+An optional `reference` column supplies an already paired comparator's final
+role. Match records by protocol, seed and image before creating this column.
+Do not treat repeated predictions of one photograph as independent specimens.
+
+* **Only winning labels available:** use `true,pred,mapped,direct,v_Ti,v_Met`.
+  The last two fields are target probabilities for the two verifiers, not
+  their penalties. A common non-target winner persists. For a common T winner
+  require both recorded scores strictly above 0.50 to avoid rounding ties.
+  The accuracy ceiling is 1 minus certified_errors / rows. Unresolved errors
+  are not necessarily recoverable. This assumes unit-strength, target-only
+  penalties as in the manuscript.
+* **Full branch vectors:** use the columns in synthetic.csv. Each m_ or d_
+  block is a pre-verification role distribution. The direct weight is gate;
+  eta is the fixed total penalty from both verifiers in [0,2]. Scale T in
+  both vectors by exp(-eta). The positive common normalizer does not affect
+  the winner. For each candidate intersect its pairwise winning intervals
+  with [0,1]. The class is reachable iff the intersection is nonempty.
+  Breakpoints use fractions of supplied decimal scores and the floating-point
+  scale. Check near-ties against original precision; a disagreement with pred
+  raises an error. Do not reconstruct missing vectors from winning labels.
+
+Full-vector oracle_hits counts pairs where the recorded class can win.
+membership_oracle_hits instead requires any winner on the correct side of
+the T/non-T distinction. These are separate, label-informed ceilings with a
+free weight per pair, not the performance of a trained common gate. With a
+reference column, membership_change counts the net change in correct binary
+decisions, not the change in list size. All outputs are counts, not intervals.
+
 ## Scope and license
 
 This is a source-only release. It contains no photographs, image manifests, experiment summaries, trained weights, individual predictions, or manuscript files. No access to third-party data is granted. The synthetic demonstration verifies algebra only; it cannot reproduce empirical estimates or uncertainty intervals. The dependency list is not a full historical environment lock.
